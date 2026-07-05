@@ -31,10 +31,11 @@ async function fetchPostings(site) {
     return data;
 }
 
-/** Normalize a date to ISO 8601, or null if missing/invalid (never throws). */
+/** Normalize a date to ISO 8601, or null if missing/invalid (never throws).
+ *  Lever's API sends createdAt as epoch milliseconds (a number), which Date.parse can't read. */
 function toIso(s) {
     if (!s) return null;
-    const t = Date.parse(s);
+    const t = typeof s === 'number' ? s : Date.parse(s);
     return Number.isNaN(t) ? null : new Date(t).toISOString();
 }
 
@@ -219,7 +220,9 @@ await Actor.main(async () => {
                 if (!passesFilter(categories.team, teams)) continue;
 
                 if (cutoffDate) {
-                    const t = posting.createdAt ? Date.parse(posting.createdAt) : NaN;
+                    const t = typeof posting.createdAt === 'number'
+                        ? posting.createdAt
+                        : (posting.createdAt ? Date.parse(posting.createdAt) : NaN);
                     if (Number.isNaN(t) || t < cutoffDate.getTime()) continue; // drop undated/old jobs
                 }
 

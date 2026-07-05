@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.3
+
+- Fix `publishedAt` being null for every job: Lever's API sends `createdAt` as epoch milliseconds (a number), which `Date.parse` cannot read. Regression introduced in 1.1.1's invalid-date guard.
+- Fix `daysBack` dropping ALL jobs for the same reason (every `createdAt` parsed as invalid, so the undated-job exclusion removed everything).
+
 ## 1.1.2
 
 - Work model (`isRemote`/`isHybrid`) now also reads Lever's `commitment` field (e.g. "Full-Time - Hybrid"), not just `workplaceType` and location, for more accurate remote/hybrid classification.
