@@ -11,30 +11,38 @@ function extractCompanyName(url) {
     return match ? match[1] : null;
 }
 
+const FETCH_TIMEOUT_MS = 30_000;
+const RETRY_ATTEMPTS = 3;
+const RETRY_BASE_MS = 500;
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Fetch with retry on transient failures: rate limits (429), server errors (5xx),
+ * fetch() with retry on transient failures: rate limits (429), server errors (5xx),
  * and network/timeout errors. Other 4xx are permanent (404 = the board no longer
- * exists), so they fail immediately rather than burning retries on a lost cause.
+ * exists), so they come straight back rather than burning retries on a lost cause.
+ *
+ * Returns the Response whenever one was obtained — including a non-OK one, so the
+ * caller keeps its own `!res.ok` handling. Only a network/timeout error with every
+ * attempt exhausted throws.
+ *
  * @param {string} url
- * @param {number} attempts
+ * @param {RequestInit} [init] fetch options; `signal` is always set by this helper
+ * @param {number} [attempts]
  * @returns {Promise<Response>}
  */
-async function fetchWithRetry(url, attempts = 3) {
+async function fetchWithRetry(url, init = {}, attempts = RETRY_ATTEMPTS) {
     let lastError;
     for (let i = 0; i < attempts; i++) {
-        if (i > 0) await sleep(500 * 2 ** (i - 1));
-        let response;
+        if (i > 0) await sleep(RETRY_BASE_MS * 2 ** (i - 1));
         try {
-            response = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(30_000) });
+            const response = await fetch(url, { ...init, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+            const transient = response.status === 429 || response.status >= 500;
+            if (!transient || i === attempts - 1) return response;
+            lastError = new Error(`Request failed: ${response.status} ${response.statusText}`);
         } catch (err) {
             lastError = err;
-            continue;
         }
-        if (response.ok) return response;
-        lastError = new Error(`API request failed: ${response.status} ${response.statusText}`);
-        if (response.status !== 429 && response.status < 500) break;
     }
     throw lastError;
 }
@@ -48,7 +56,10 @@ async function fetchWithRetry(url, attempts = 3) {
  */
 async function fetchPostings(site) {
     const apiUrl = `https://api.lever.co/v0/postings/${site}?mode=json`;
-    const response = await fetchWithRetry(apiUrl);
+    const response = await fetchWithRetry(apiUrl, { headers: { Accept: 'application/json' } });
+    if (!response.ok) {
+        throw new Error(`API request failed: ${response.status} ${response.statusText}`);
+    }
     const data = await response.json();
     if (!Array.isArray(data)) {
         throw new Error(`Unexpected Lever response (not an array): ${JSON.stringify(data).slice(0, 200)}`);
