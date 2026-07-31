@@ -11,6 +11,42 @@ function extractCompanyName(url) {
     return match ? match[1] : null;
 }
 
+const FETCH_TIMEOUT_MS = 30_000;
+const RETRY_ATTEMPTS = 3;
+const RETRY_BASE_MS = 500;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * fetch() with retry on transient failures: rate limits (429), server errors (5xx),
+ * and network/timeout errors. Other 4xx are permanent (404 = the board no longer
+ * exists), so they come straight back rather than burning retries on a lost cause.
+ *
+ * Returns the Response whenever one was obtained — including a non-OK one, so the
+ * caller keeps its own `!res.ok` handling. Only a network/timeout error with every
+ * attempt exhausted throws.
+ *
+ * @param {string} url
+ * @param {RequestInit} [init] fetch options; `signal` is always set by this helper
+ * @param {number} [attempts]
+ * @returns {Promise<Response>}
+ */
+async function fetchWithRetry(url, init = {}, attempts = RETRY_ATTEMPTS) {
+    let lastError;
+    for (let i = 0; i < attempts; i++) {
+        if (i > 0) await sleep(RETRY_BASE_MS * 2 ** (i - 1));
+        try {
+            const response = await fetch(url, { ...init, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+            const transient = response.status === 429 || response.status >= 500;
+            if (!transient || i === attempts - 1) return response;
+            lastError = new Error(`Request failed: ${response.status} ${response.statusText}`);
+        } catch (err) {
+            lastError = err;
+        }
+    }
+    throw lastError;
+}
+
 /**
  * Fetch all public postings for a Lever site in one call.
  * mode=json returns full posting objects including descriptions, so unlike
@@ -20,7 +56,7 @@ function extractCompanyName(url) {
  */
 async function fetchPostings(site) {
     const apiUrl = `https://api.lever.co/v0/postings/${site}?mode=json`;
-    const response = await fetch(apiUrl, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(30_000) });
+    const response = await fetchWithRetry(apiUrl, { headers: { Accept: 'application/json' } });
     if (!response.ok) {
         throw new Error(`API request failed: ${response.status} ${response.statusText}`);
     }

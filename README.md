@@ -45,7 +45,7 @@ The headline price is higher. The cost per **relevant** job is typically 5 to 15
 {
   "urls": [
     { "url": "https://jobs.lever.co/anchorage" },
-    { "url": "https://jobs.lever.co/mistral" }
+    { "url": "https://jobs.lever.co/matchgroup" }
   ]
 }
 ```
@@ -65,7 +65,7 @@ Each URL can have its own filters:
       "daysBack": 7
     },
     {
-      "url": "https://jobs.lever.co/mistral",
+      "url": "https://jobs.lever.co/matchgroup",
       "maxJobs": 10
     }
   ]
