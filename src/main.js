@@ -11,6 +11,34 @@ function extractCompanyName(url) {
     return match ? match[1] : null;
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Fetch with retry on transient failures: rate limits (429), server errors (5xx),
+ * and network/timeout errors. Other 4xx are permanent (404 = the board no longer
+ * exists), so they fail immediately rather than burning retries on a lost cause.
+ * @param {string} url
+ * @param {number} attempts
+ * @returns {Promise<Response>}
+ */
+async function fetchWithRetry(url, attempts = 3) {
+    let lastError;
+    for (let i = 0; i < attempts; i++) {
+        if (i > 0) await sleep(500 * 2 ** (i - 1));
+        let response;
+        try {
+            response = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(30_000) });
+        } catch (err) {
+            lastError = err;
+            continue;
+        }
+        if (response.ok) return response;
+        lastError = new Error(`API request failed: ${response.status} ${response.statusText}`);
+        if (response.status !== 429 && response.status < 500) break;
+    }
+    throw lastError;
+}
+
 /**
  * Fetch all public postings for a Lever site in one call.
  * mode=json returns full posting objects including descriptions, so unlike
@@ -20,10 +48,7 @@ function extractCompanyName(url) {
  */
 async function fetchPostings(site) {
     const apiUrl = `https://api.lever.co/v0/postings/${site}?mode=json`;
-    const response = await fetch(apiUrl, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(30_000) });
-    if (!response.ok) {
-        throw new Error(`API request failed: ${response.status} ${response.statusText}`);
-    }
+    const response = await fetchWithRetry(apiUrl);
     const data = await response.json();
     if (!Array.isArray(data)) {
         throw new Error(`Unexpected Lever response (not an array): ${JSON.stringify(data).slice(0, 200)}`);
