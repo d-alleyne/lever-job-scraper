@@ -25,17 +25,17 @@ This actor filters by department and team first. A typical mid-size board lists 
 | Approach | Jobs stored | Cost per board |
 |----------|------------|----------------|
 | Fetch-everything scraper at $1.00/1,000 | 200 | ~$0.20, plus your own filtering work |
-| This scraper at $2.00/1,000 with `departments` set | ~20 | ~$0.04, already clean |
+| This scraper at $1.50/1,000 with `departments` set | ~20 | ~$0.03, already clean |
 
 The headline price is higher. The cost per **relevant** job is typically 5 to 15 times lower, and your dataset arrives ready to use.
 
 ## Pricing
 
-**$2.00 per 1,000 results**, pay per event. You are only charged for jobs that survive your filters, not for everything the board lists.
+**$1.50 per 1,000 results**, pay per event, discounting to **$1.30 per 1,000** at higher Apify subscription tiers. You are only charged for jobs that survive your filters, not for everything the board lists.
 
-- 50 jobs = $0.10
-- 500 jobs = $1.00
-- 5,000 jobs = $10.00
+- 50 jobs = $0.08
+- 500 jobs = $0.75
+- 5,000 jobs = $7.50
 
 ## Input
 
@@ -236,7 +236,7 @@ cat ./apify_storage/datasets/default/*.json
 
 ### How much does a typical run cost?
 
-A scheduled run pulling new engineering jobs from 6 companies typically stores 10 to 50 jobs, which costs $0.02 to $0.10. Because filtering happens before storage, board size doesn't drive your bill. Job relevance does.
+A scheduled run pulling new engineering jobs from 6 companies typically stores 10 to 50 jobs, which costs $0.02 to $0.08. Because filtering happens before storage, board size doesn't drive your bill. Job relevance does.
 
 ### How do I keep a job board updated automatically?
 
